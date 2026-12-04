@@ -14,19 +14,23 @@ pub(crate) struct Solution {
     q: VecDeque<WaitingTask>,
 }
 
+const WT: Duration = Duration::from_secs(2);
+
 impl Policy for Solution {
     fn push(&mut self, j: WaitingTask) {
         self.q.push_back(j); // new jobs go to the back of the line
     }
 
-    fn pop(&mut self, f: Capacity, _t: Duration) -> Option<WaitingTask> {
-        if self.q.is_empty() {
-            return None;
+    fn pop(&mut self, f: Capacity, t: Duration) -> Option<WaitingTask> {
+        if let Some(front_value) = self.q.front() {
+            if t - front_value.arrived_at > WT && !f.fits(front_value) {
+                return None;
+            }
         }
-        if f.fits(&self.q[0]) {
-            return self.q.pop_front();
-        }
-        None // front job doesnt fit so everybody waits. NO CUTTING
+
+        let i = self.q.iter().position(|x| f.fits(x))?;
+
+        return self.q.remove(i);
     }
 
     fn len(&self) -> usize {
@@ -38,21 +42,25 @@ impl Policy for Solution {
 impl Solution {
     // job got sent to a worker so it takes a worker. budget is NOT counted here on purpose!!
     // the job is just sitting in the channel so why would it use budget. see on_start
-    pub(crate) fn on_dispatch(c: &mut Counters, _t: &Task) {
+
+    // cpu on dispatched should also be allocated a cost.
+    pub(crate) fn on_dispatch(c: &mut Counters, t: &Task) {
         c.workers_reserved += 1;
         c.dispatched += 1;
+        c.cpu_reserved += t.cpu_cost;
+
+        if c.cpu_reserved > c.peak_cpu {
+            c.peak_cpu = c.cpu_reserved;
+        }
+
         if c.workers_reserved > c.peak_workers {
             c.peak_workers = c.workers_reserved;
         }
     }
 
     // ok NOW the job is actually running so NOW it uses budget. zero wasted budget
-    pub(crate) fn on_start(c: &mut Counters, t: &Task) {
+    pub(crate) fn on_start(c: &mut Counters, _t: &Task) {
         c.started += 1;
-        c.cpu_reserved += t.cpu_cost;
-        if c.cpu_reserved > c.peak_cpu {
-            c.peak_cpu = c.cpu_reserved;
-        }
     }
 
     // how many workers and how much budget are free. the min(100) is just so it cant
@@ -67,9 +75,9 @@ impl Solution {
     // e = nothing waiting, z = producer is done.
     // ALSO stop when every job that came in is finished. jobs come nonstop so that
     // means we are done. this way it never gets stuck at the end!!
-    pub(crate) fn should_stop(c: &Counters, e: bool, z: bool) -> bool {
-        let d = c.completed > 0 && c.completed == c.arrived;
-        e && (z || d)
+    pub(crate) fn should_stop(_c: &Counters, e: bool, z: bool) -> bool {
+        // let d = c.completed > 0 && c.completed == c.arrived;
+        e && z
     }
 
     // every worker grabs the next job and runs it. while let is shorter than a loop
@@ -80,7 +88,10 @@ impl Solution {
         p: Arc<Pool>,
     ) -> Vec<TaskRecord> {
         let mut v = Vec::new();
-        while let Ok(x) = rx.lock().unwrap().recv() {
+        loop {
+            let Ok(x) = rx.lock().unwrap().recv() else {
+                break;
+            };
             let t = x.task;
             let a = p.start_task(w, &t);
             t.run();
