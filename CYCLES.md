@@ -220,12 +220,18 @@ When comparing the baseline and solution, the time difference only differed by m
 
 
 
-## Discourse - Teammates
+## Discourse. 
 
 
 
 
-## Reflections. 
+## Reflections.
+
+I think one of the biggest lesson I learned from this assignment is looking where the problems came from. I feel like with industry practices multiple complaints can come from many different files. Luckily the complipants all came from one file alone and small details like the `_t` and past assignemtns helped out. 
+
+I also learned how to proplery test certtain code and also create one test case that make sures that our workers are running in parrallel. 
+
+Also using bacon-ls in neovim taught me more about rust in general. Seeing the unused_vriables warnings and the warnings from badly written code from my part helped a lot. 
 
 
 
