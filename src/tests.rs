@@ -309,3 +309,18 @@ fn compare_solution_with_baseline() {
         100.0 * (baseline - candidate) / baseline
     );
 }
+
+/// This test will fail in src/solution.rs  with the orginal fn run_worker() task (With just the
+/// while loop)
+/// as that function was processing the "workers" one by one.
+/// With the addition of our code it now passes.
+#[test]
+fn worker_run_jobs_in_parallel() {
+    let result = run_tasks(tasks(8, 10), Duration::ZERO);
+
+    //ls= last start , fs=first finish
+    let ls = result.tasks.iter().map(|last| last.start).max().unwrap();
+    let fs = result.tasks.iter().map(|first| first.finish).min().unwrap();
+
+    assert!(ls < fs, "Jobs were running one at a time");
+}
