@@ -439,7 +439,7 @@ Results from the following:
 
 
 
-** Attempt **
+**Attempt**
 
 
 This attempt is for fixing the run time of the solution and also the underlying problem of, why there is only one worker running one at a time.
