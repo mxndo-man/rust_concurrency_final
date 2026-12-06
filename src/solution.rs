@@ -14,6 +14,8 @@ pub(crate) struct Solution {
     q: VecDeque<WaitingTask>,
 }
 
+/// WT = wait time for the task.
+/// I think we can play around this value and mess the values all the way down to milliseconds.
 const WT: Duration = Duration::from_secs(2);
 
 impl Policy for Solution {
@@ -22,6 +24,7 @@ impl Policy for Solution {
     }
 
     fn pop(&mut self, f: Capacity, t: Duration) -> Option<WaitingTask> {
+        // Implementation of the duration and the waitTime.
         if let Some(front_value) = self.q.front() {
             if t - front_value.arrived_at > WT && !f.fits(front_value) {
                 return None;
@@ -40,10 +43,7 @@ impl Policy for Solution {
 
 // the engine was missing some stuff so i put it all here, way easier to find :)
 impl Solution {
-    // job got sent to a worker so it takes a worker. budget is NOT counted here on purpose!!
-    // the job is just sitting in the channel so why would it use budget. see on_start
-
-    // cpu on dispatched should also be allocated a cost.
+    // cpu on dispatched should allocate for the cost and mentinoted in the CLIENT.md
     pub(crate) fn on_dispatch(c: &mut Counters, t: &Task) {
         c.workers_reserved += 1;
         c.dispatched += 1;
@@ -58,7 +58,7 @@ impl Solution {
         }
     }
 
-    // ok NOW the job is actually running so NOW it uses budget. zero wasted budget
+    // Correctly implementated.
     pub(crate) fn on_start(c: &mut Counters, _t: &Task) {
         c.started += 1;
     }
@@ -77,6 +77,7 @@ impl Solution {
     // means we are done. this way it never gets stuck at the end!!
     pub(crate) fn should_stop(_c: &Counters, e: bool, z: bool) -> bool {
         // let d = c.completed > 0 && c.completed == c.arrived;
+        // Remove the counter as we should get E and Z from our workers to make sure its correct.
         e && z
     }
 
@@ -88,6 +89,7 @@ impl Solution {
         p: Arc<Pool>,
     ) -> Vec<TaskRecord> {
         let mut v = Vec::new();
+        //We have to remove the while loop as it causes the jobs to run non parrallel.
         loop {
             let Ok(x) = rx.lock().unwrap().recv() else {
                 break;
